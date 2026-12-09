@@ -21,8 +21,10 @@ data/raw/
 data/labels.backup.csv
 data/evaluation.csv
 
-# Bridge 的本機狀態（訊息、游標）不進版控；交接用的圖與 csv 走 Git LFS
-shared/bridge/
+# Bridge 已獨立成一個工具（見 shared/bridge/README.md 的指標）
+# 程式在 Desktop\bridgekit，資料在 %USERPROFILE%\.bridge，兩者都不屬於本專案
+shared/bridge/*
+!shared/bridge/README.md
 shared.rar
 
 # OS
@@ -31,3 +33,5 @@ Thumbs.db
 
 # 臨時分析用 notebook，不進版控
 notebooks/_compare_*.ipynb
+
+.mistakes/*
