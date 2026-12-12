@@ -12,6 +12,9 @@ __pycache__/
 # Debug / intermediate output (regenerable)
 debug/
 
+# 互動式流程解說頁（本機學習用，可由 debug/_build_explainer.py 重生，含 8 MB 圖）
+explainer/
+
 # Dataset (downloaded at runtime by [D1-04] / [D1-05], never in git)
 data/images/
 data/raw/
@@ -21,10 +24,6 @@ data/raw/
 data/labels.backup.csv
 data/evaluation.csv
 
-# Bridge 已獨立成一個工具（見 shared/bridge/README.md 的指標）
-# 程式在 Desktop\bridgekit，資料在 %USERPROFILE%\.bridge，兩者都不屬於本專案
-shared/bridge/*
-!shared/bridge/README.md
 shared.rar
 
 # OS
