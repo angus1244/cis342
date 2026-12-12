@@ -1,0 +1,74 @@
+[
+ {
+  "plate": "PK3988",
+  "kind": "success",
+  "out": "report_figs\\success_PK3988.png",
+  "pred": "PK3988",
+  "conf": 0.9968006187925885,
+  "path": "selfsplit",
+  "valid": true
+ },
+ {
+  "plate": "YE4079",
+  "kind": "success",
+  "out": "report_figs\\success_YE4079.png",
+  "pred": "YE4079",
+  "conf": 0.891165508452406,
+  "path": "detect",
+  "valid": true
+ },
+ {
+  "plate": "LG7783",
+  "kind": "success",
+  "out": "report_figs\\success_LG7783.png",
+  "pred": "LG7783",
+  "conf": 0.7320559944899738,
+  "path": "selfsplit",
+  "valid": true
+ },
+ {
+  "plate": "UM1492",
+  "kind": "success",
+  "out": "report_figs\\success_UM1492.png",
+  "pred": "UM1492",
+  "conf": 0.9987990332159993,
+  "path": "detect",
+  "valid": true
+ },
+ {
+  "plate": "RDA2388",
+  "kind": "fail",
+  "out": "report_figs\\fail_RDA2388.png",
+  "pred": "RDA2386",
+  "conf": 0.9473965964977481,
+  "path": "selfsplit",
+  "valid": true
+ },
+ {
+  "plate": "FV4026",
+  "kind": "fail",
+  "out": "report_figs\\fail_FV4026.png",
+  "pred": "粤Z4026港",
+  "conf": 0.42646266346672873,
+  "path": "detect_cn",
+  "valid": true
+ },
+ {
+  "plate": "960GKF",
+  "kind": "fail",
+  "out": "report_figs\\fail_960GKF.png",
+  "pred": "TE4208",
+  "conf": 0.5956220925767184,
+  "path": "detect",
+  "valid": true
+ },
+ {
+  "plate": "NZ8208",
+  "kind": "fail",
+  "out": "report_figs\\fail_NZ8208.png",
+  "pred": "2 8208",
+  "conf": 0.7759507044488235,
+  "path": "detect+fallback",
+  "valid": false
+ }
+]
