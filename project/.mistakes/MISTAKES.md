@@ -109,3 +109,109 @@
   2. 對「只改一兩個字」的操作，預期 diff 應該是小幅增減；若顯示大量刪除就是異常
   3. 重要檔案在同一次操作前後都應記錄行數或大小
 - **經驗教訓**：git 的成功只代表「已記錄」，不代表「記錄了正確的東西」；`--stat` 是免費的防呆檢查，不該跳過。
+
+### 錯誤：`edit` 工具把 new_str 的縮排加寬，造成 IndentationError
+
+- **時間**：2026-11-29 13:40
+- **來源專檔**：cis342/project（bridgekit v4 重寫）
+- **分類**：`工具誤用` / `邏輯缺陷`
+- **任務描述**：以 `edit` 工具修改 `tools/bridgekit/runtime.py`、`cli/__init__.py`、`cli/cmd_migrate.py`、`tools/test_bridge.py`
+- **錯誤描述**：
+  - 對深層縮排（12 空格以上）的區塊做 `old_str`/`new_str` 取代後，寫入檔案的縮排比預期多出 4 空格
+  - 結果是一連串 `IndentationError: unexpected indent`，而且錯誤行號與我的認知不符，浪費好幾輪才定位
+- **根本原因**：`edit` 在處理含前導空白的多行字串時，縮排被再次套用（推測依 old_str 首行縮排重新 indent 整段）。我預設它會逐字元忠實取代，實際上不是
+- **修正方式**：
+  - 改用 Python 腳本做字串取代後 `ast.parse()` 驗證再寫檔：
+    `t = t.replace(old, new); ast.parse(t); io.open(p,"w",encoding="utf-8",newline="
+").write(t)`
+  - 深層縮排的整段重寫改用 `create` 整檔重建
+- **預防措施**：
+  1. 縮排敏感的檔案（Python）**優先用腳本 + `ast.parse` 驗證**，不要用 `edit` 做大段多行取代
+  2. 用完 `edit` 立刻 `py -c "import ast;ast.parse(...)"` 驗證，不要等跑測試才發現
+  3. 若 `edit` 後出現 IndentationError，第一件事是 `view` 實際內容，不要憑記憶推斷哪裡錯
+- **經驗教訓**：文字編輯工具不是「逐字元取代」，對縮排敏感的語言要用能驗證語法的寫檔方式。
+
+### 錯誤：PowerShell `Set-Content -NoNewline` 配字串陣列，把整個檔案壓成一行
+
+- **時間**：2026-11-29 13:52
+- **來源專檔**：cis342/project
+- **分類**：`工具誤用` / `路徑錯誤`
+- **任務描述**：修補 `tools/bridgekit/cli/__init__.py` 的縮排錯位
+- **錯誤描述**：
+  - 用 `Set-Content -Path x -Value $lines -NoNewline` 想「逐行寫回不換行」
+  - `$lines` 是陣列時，`-NoNewline` 讓 PowerShell 把**整個陣列串接成一行**寫入
+  - 檔案從 ~200 行變成 1 行，只能整檔重建
+- **根本原因**：誤解 `-NoNewline` 的語意（它是「輸出不附加結尾換行」，不是「不加分隔」），且對陣列輸入的行為沒先驗證
+- **修正方式**：改用 .NET API 一次寫入完整字串：
+  `[System.IO.File]::WriteAllText($path, $body, (New-Object System.Text.UTF8Encoding($false)))`
+- **預防措施**：
+  1. 寫檔案一律用 `[System.IO.File]::WriteAllText`，不要用 `Set-Content`/`Out-File` 拼陣列
+  2. 破壞性寫檔前先 `Copy-Item` 備份，或先寫到 `.tmp` 再 `Move-Item -Force`
+  3. 寫完立刻 `Get-Content | Measure-Object -Line` 確認行數沒有異常
+- **經驗教訓**：`-NoNewline` 是「結尾不換行」，不是「不要分隔符」；批次寫檔用 .NET API 最不會出事。
+
+### 錯誤：`create` 工具吃掉檔案第一行的前導空白
+
+- **時間**：2026-11-29 13:58
+- **來源專檔**：cis342/project
+- **分類**：`工具誤用`
+- **任務描述**：用 `create` 建立 `bridgekit/adapters/notify.py`
+- **錯誤描述**：檔案內容第一行原本要保留縮排（例如 `    def ...` 或刻意留白的常數區塊），寫入後該行的前導空白消失
+- **根本原因**：`create` 在拼接內容時推測有 strip 首行的行為；我假設它逐字寫入
+- **修正方式**：改用 `[System.IO.File]::WriteAllText` 寫入，並先 `Test-Path` 避免覆蓋
+- **預防措施**：需要精確保留格式（縮排、BOM、行尾）的檔案，一律用 `WriteAllText` 建立
+- **經驗教訓**：不同寫檔工具對空白處理不同，格式敏感的檔案用最低階 API。
+
+### 錯誤：`Runtime` 的資料根目錄沒有凍結，跨 home 測試時讀到別人的身分
+
+- **時間**：2026-11-29 14:33
+- **來源專檔**：cis342/project
+- **分類**：`邏輯缺陷` / `假設錯誤`
+- **任務描述**：寫 `TestNodeAndSync`（兩個 `BRIDGE_HOME` 同時存在、各自起節點）
+- **錯誤描述**：
+  - `Runtime` 每次呼叫 `config.identity_path()` / `state_path()` 都重新讀環境變數 `BRIDGE_HOME`
+  - 測試把 `BRIDGE_HOME` 切到 B 之後，早先建立的 A runtime 的 `identity` 變成 B 的身分
+  - 症狀：`/health` 回傳 `member=shing`，但那個伺服器是 A 的
+- **根本原因**：把「可變的全域環境」當成「物件狀態」使用。單一身分時看不出來，多 home 才爆
+- **修正方式**：
+  - 新增 `config.Paths`（凍結 root 的路徑物件），`Runtime.__init__` 取一次 `self.paths = config.paths()`
+  - 所有 runtime 內的路徑改用 `self.paths.*`；`JsonlStore(self.paths.channels)`；注入器 `build_injector(cfg, root)` 也吃 root
+  - 修正後 47 個測試全綠
+- **預防措施**：
+  1. 物件在建構時就固定它的資料來源，不要在方法裡重讀環境變數
+  2. 任何「全域可變」都當成注入參數傳進去，測試才隔離得乾淨
+  3. 寫多實例測試（兩個 home、兩個 store）比讀程式碼更容易抓出這類耦合
+- **經驗教訓**：一個物件 = 一個資料根目錄。環境變數只在最外層讀一次。
+
+> 補記（同一工作階段再次發生）：`edit` 在 `cli/cmd_sync.py` 又造成整段縮排錯位，
+> 把 `code = out(...)` 縮進 `if not result["errors"]:` 之下，導致「有錯誤時函式回傳 None、
+> 退出碼永遠是 0」。測試沒抓到（沒有涵蓋「全部 peer 離線」的退出碼），是人工看輸出才發現。
+> **教訓追加**：`edit` 之後除了 `ast.parse`，還要確認「該在函式最外層的語句沒有被縮進去」——
+> 語法合法不代表語意正確。
+
+### 錯誤：`str.replace(old, new, 1)` 命中了不該命中的位置
+
+- **時間**：2026-11-29 14:50
+- **來源專檔**：cis342 project / `tools/bridgekit/node.py`、`shared/bridge/README.md`
+- **分類**：`過度簡化` / `工具誤用`
+- **任務描述**：為 v4 節點加「v1 client 收 426」提示，以 Python 字串替換方式改 `node.py`；另在 README 將「從 v1 升級」改成子段。
+- **錯誤描述**：
+  - 第一個：想在 `/health` 的 payload 加 `min_client`，用 `replace('"proto": config.PROTO_VERSION,', ..., 1)`。
+    但同一字串在 `manifest_of()` 裡更早出現 → 補下到 `manifest_of`，
+    `/health` 完全沒改到。測試回 `KeyError: 'min_client'`。
+  - 第二個：README 用 `replace('## 從 v1 升級\n', 新大段, 1)`。新大段自帶標題，
+    結果舊標題被換掉、但舊內文變成一段沒有標題的孤兒段落。Markdown 不會報錯。
+  - `ast.parse()` 兩次都過（語法合法），所以自動驗證沒擋下來。
+- **根本原因**：假設「這個字串在檔案裡只有一個，或者第一個就是我要的那個」。
+  但 `port`/`proto` 這類樣板 payload 字段會在多個函式裡重複出現。另外把「標題」當作可以安全單独換掉的東西。
+- **修正方式**：
+  - 改成用**多行完整區塊**當 `old`（含 `ident = self.runtime.identity or {}` 這行），保證唯一。
+  - 修正前：`t.replace('"proto": config.PROTO_VERSION,', ..., 1)`
+  - 修正後：`assert old_health in t` 先確認存在且唯一（`t.count(old) == 1`），再換。
+  - README 改成：先定位「標題 + 它的紧接內文」一起當 `old`，不單独換標題。
+- **防御措施**：
+  1. 寫任何 `replace` 前先數次數：`assert t.count(old) == 1`。不是 1 就拓寬 `old`。
+  2. 不要拿「一行字段定義」當 anchor；拿「函式簽名》或「前後幾行上下文」。
+  3. 檔案結構（標題層級）的改動，改完要重新列出標題清單回驗（`Select-String '^#{2,3} '`）。
+  4. 「語法通過」不等於「改對地方」。語法檢查只能擋 `SyntaxError`，擋不下字串命中錯誤。
+- **經驗教訓**：字串替換的危險不在「找不到」（會報錯），而在「找到錯的那一個」（不會報錯）。
