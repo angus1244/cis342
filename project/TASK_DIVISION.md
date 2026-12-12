@@ -84,9 +84,9 @@ Candidate = {
 | 編號 | Notebook 段落 | 具體要做什麼 | 難度 | 依賴 | 交付物 |
 |---|---|---|---|---|---|
 | **PRE-01** | §2 Preprocess | 尺度正規化、去噪、光照補償（CLAHE / Retinex / 灰世界）、銳化；輸出仍為原尺寸 BGR | ★★☆ | S0 | `preprocess()` + 前後對照圖 |
-| **LOC-01** | §3 Localization | **候選產生**：白/黃車牌色彩模型（HSV / Lab / 自訂 ratio）、轉灰階、形態學閉運算、`findContours` 取四邊形候選 | ★★★ | S0, PRE-01 | `localize_candidates()` |
-| **LOC-02** | §3 Localization | **候選篩選與評分**：長寬比（港牌約寬扁）、面積、矩形度、內部邊緣密度（Sobel/Canny）、黑字對比度 → 綜合 score，取 top-k | ★★★ | LOC-01 | `score_candidates()`，輸出契約格式 |
-| **LOC-03**(加分) | §3 Localization | 進階：滑動視窗 + HOG/SVM、或 YOLO/OpenCV DNN 當 fallback 保底 | ★★★ | LOC-02, EV | 可切換的 detector |
+| **LOC-01** | §3 Localization | **候選產生**：白/黃車牌色彩模型（HSV / Lab / 自訂 ratio）、轉灰階、形態學閉運算、`findContours` 取四邊形候選。**✅ 已加入第二種產生器** `dark_char_candidates()` | ★★★ | S0, PRE-01 | `localize_candidates()` |
+| **LOC-02** | §3 Localization | **候選篩選與評分**：長寬比、面積、矩形度、內部邊緣密度、黑字對比度、字元列個數 → 綜合 score，取 top-k。**✅ 已由同圖 min-max 改為樸素貝氏對數似然比** | ★★★ | LOC-01 | `score_candidates()`（舊）、`likelihood_score_candidates()`（新），輸出契約格式 |
+| **LOC-03** | §3/§8 Localization | **字元列候選產生器**：深色遮罩（`v<70, s<200`）→ 開運算斷細頸 → 剔除巨型暗塊 → 水平閉運算 `(35,9)` 把同列字元縫成一條 → 形狀篩。補顏色遮罩漏掉的白車身／低對比牌。**不引入任何需訓練的權重**。 | ★★★ | LOC-02 | `dark_char_candidates()` ✅ **已完成**（原設計的多尺度黑帽＋SWT＋等間距檢定實測不必要） |
 
 ### C. 擷取 + 幾何校正
 
@@ -246,10 +246,12 @@ py tools/bridge.py ack                                 # 標記已讀
 |---|---|---|---|
 | B2 | 自製字元切分 + 模板/小 CNN 辨識，與 EasyOCR 對照 | B（有餘力） | **最高性價比**：直接對應「不可只用現成套件」 |
 | B4 | Ablation study：逐一關閉模組看準確率變化 | B（用 EV 就很便宜） | 報告分數最划算 |
-| B1 | YOLO detector 對照 | A（僅在 W3 提前完成時） | 時間不夠就放棄，不要冒險 |
+| ~~B1~~ | ~~YOLO detector 對照~~ | — | **已作廢**：教授硬約束「選傳統法就不能改用模型」。改看 B4 |
 | B3 | 資料擴增 | A | 併入 D1 順手做 |
 
-> **2 人組策略**：加分項只做「寫起來便宜、報告加分大」的 B2 與 B4。B1 需要訓練時間，**除非 W3 提前完成否則不做**。
+> **2 人組策略**：加分項只做「寫起來便宜、報告加分大」的 B2 與 B4。
+> B1（YOLO）**已作廢** —— 教授表明選傳統法就不能改用任何需訓練的模型。
+> 這條同時是報告裡很好的「限制」段落題材。
 
 ---
 
